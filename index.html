@@ -1,0 +1,328 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Noor Distributor JHANG</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.3/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="script.js"></script>
+</head>
+<body>
+  <button id="menuToggle" class="menu-toggle">☰</button>
+  <div id="sidebar" class="sidebar">
+    <h2>Khata Collection</h2>
+    <ul>
+      <li><button class="nav-btn" data-section="mainInvoice">Home</button></li>
+      <li><button class="nav-btn" data-section="history">Khata Book</button></li>
+      <li><button class="nav-btn" data-section="done">Usman</button></li>
+      <li><button class="nav-btn" data-section="transactions">Transaction</button></li>
+      <li><button class="nav-btn" data-section="privacyModal">Privacy Policy</button></li>
+      <li><button class="nav-btn" data-section="termsModal">Terms & Conditions</button></li>
+      <li><button class="nav-btn" data-section="aboutModal">About</button></li>
+    </ul>
+  </div>
+
+  <div id="mainInvoice" class="container">
+    <h1>Khata Collection</h1>
+    <h2>Invoice</h2>
+    <p class="developer-credit">Developed by Sani Hashmi</p>
+    <div id="pendingMessage">
+      <div class="marquee">
+        <p>No pending amounts.</p>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="mainInvoiceBillNo">Khata No:</label>
+        <input type="text" id="mainInvoiceBillNo" list="billNoList">
+        <datalist id="billNoList"></datalist>
+      </div>
+      <div class="field">
+        <label for="mainInvoiceCustomerName">Item Name:</label>
+        <input type="text" id="mainInvoiceCustomerName" list="customer">
+        <datalist id="customerList"></datalist>
+      </div>
+      <div class="field">
+        <label for="mainInvoiceDiscount">Disc (%):</label>
+        <input type="number" id="mainInvoiceDiscount" value="0" min="0" max="100" disabled>
+      </div>
+      <div class="field">
+        <label for="mainInvoiceRate">Enter Amount:</label>
+        <input type="number" id="mainInvoiceRate" step="0.01">
+      </div>
+      <div class="field">
+        <label for="mainInvoiceTax">Advance Tax:</label>
+        <input type="number" id="mainInvoiceTax" step="0.01" enabled>
+      </div>
+      <div class="field">
+        <label for="mainInvoiceApplyTax">Apply Advance Tax:</label>
+        <input type="checkbox" id="mainInvoiceApplyTax">
+      </div>
+      <div class="field">
+        <label for="mainInvoiceAmount">Total Amount:</label>
+        <input type="number" id="mainInvoiceAmount" readonly step="0.01">
+      </div>
+      <div class="field">
+        <label for="mainInvoiceExp">Invoice Date:</label>
+        <input type="date" id="mainInvoiceExp">
+      </div>
+      <div class="field">
+        <label for="mainOldFresh">Credit/Net:</label>
+        <select id="mainOldFresh">
+          <option value="Credit">Credit</option>
+          <option value="Net">Net</option>
+        </select>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="addItemBtn">Add Item</button>
+      <button id="saveInvoiceBtn">Save Invoice</button>
+    </div>
+
+    <h2>Payment Details</h2>
+    <div id="paymentDetails" class="form-grid">
+      <div class="field">
+        <label for="mainInvoiceBillNoSelect">Invoice Number:</label>
+        <select id="mainInvoiceBillNoSelect">
+          <option value="">Select Invoice</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="mainInvoiceCustomerNameSelect">Customer Name:</label>
+        <input type="text" id="mainInvoiceCustomerNameSelect">
+      </div>
+      <div class="field">
+        <label for="mainInvoiceReceivedAmount">Received Amount:</label>
+        <input type="number" id="mainInvoiceReceivedAmount" step="0.01">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="addPaymentBtn">Add Payment</button>
+    </div>
+
+    <h2>Summary Details</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="summaryNumber">Khata Number:</label>
+        <input type="text" id="summaryNumber">
+      </div>
+      <div class="field">
+        <label for="bookers">Customer Name:</label>
+        <input type="text" id="bookers">
+      </div>
+      <div class="field">
+        <label for="supplyMan">Recovery Man:</label>
+        <input type="text" id="supplyMan">
+      </div>
+    </div>
+    <div class="actions">
+      <button id="setAllBtn">Set All</button>
+    </div>
+
+    <div id="printContent" class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Inv Bill No</th>
+            <th>Cust Name</th>
+            <th>Discount (%)</th>
+            <th>Invoice Rate</th>
+            <th>Advance Tax</th>
+            <th>Total Amount</th>
+            <th>Inv Date</th>
+            <th>Received Amount</th>
+            <th>Pending Amount</th>
+            <th>Status</th>
+            <th>Supply Man</th>
+            <th>Invoice Total</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+      <div class="summary">
+        <p>Grand Total: <span id="totalSum">0.00</span></p>
+        <p>Total Invoices: <span id="returnCount">0</span></p>
+      </div>
+    </div>
+    <div class="actions">
+      <button hidden id="saveCsvBtn">Save to CSV</button>
+      <button hidden id="viewInvoiceBtn">View Invoice</button>
+      <button hidden id="pdfBtn">Export to PDF</button>
+      <button id="clearAllBtn">Clear All</button>
+      <button hidden id="shareBtn">Share</button>
+    </div>
+    <div id="daySummary" class="summary">
+      <p>Today's Total: <span>0.00</span></p>
+      <p>Today's Invoices: <span>0</span></p>
+    </div>
+  </div>
+
+  <div id="history" class="container" style="display: none;">
+    <h1>Khata Collection</h1>
+    <h2>Collection</h2>
+    <p class="developer-credit">Developed by Sani Hashmi</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Invoice Bill No</th>
+            <th>Cust Name</th>
+            <th>Discount (%)</th>
+            <th>Invoice Rate</th>
+            <th>Advance Tax</th>
+            <th>Total Amount</th>
+            <th>Inv Date</th>
+            <th>Received Amount</th>
+            <th>Pending Amount</th>
+            <th>Status</th>
+            <th>Supply Man</th>
+            <th>Invoice Total</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+      <div class="summary">
+        <p>Grand Total: <span id="historyTotalSum">0.00</span></p>
+        <p>Total Invoices: <span id="historyReturnCount">0</span></p>
+      </div>
+    </div>
+    <div class="actions">
+      <button hidden id="clearHistoryBtn">Clear History</button>
+      <button hidden id="historyPdfBtn">Export to PDF</button>
+    </div>
+  </div>
+
+  <div id="done" class="container" style="display: none;">
+    <h1>Khata Collection</h1>
+    <h2>Usman</h2>
+    <p class="developer-credit">Developed by Sani Hashmi</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Invoice Bill No</th>
+            <th>Cust Name</th>
+            <th>Discount (%)</th>
+            <th>Invoice Rate</th>
+            <th>Advance Tax</th>
+            <th>Total Amount</th>
+            <th>Invoice Date</th>
+            <th>Received Amount</th>
+            <th>Pending Amount</th>
+            <th>Status</th>
+            <th>Supply Man</th>
+            <th>Invoice Total</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="doneBody"></tbody>
+      </table>
+      <div class="summary">
+        <p>Grand Total: <span id="doneTotalSum">0.00</span></p>
+        <p>Total Invoices: <span id="doneReturnCount">0</span></p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="clearDoneBtn">Clear Done</button>
+      <button id="donePdfBtn">Export to PDF</button>
+    </div>
+  </div>
+
+  <div id="transactions" class="container" style="display: none;">
+    <h1>Transaction</h1>
+    <p class="developer-credit">Developed by Sani Hashmi</p>
+    <div class="table-container">
+      <div id="transactionBody"></div>
+      <div class="summary">
+        <p>Total Transactions: <span id="transactionCount">0</span></p>
+      </div>
+    </div>
+  </div>
+
+  <div id="aboutModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span id="closeAboutBtn" class="close">&times;</span>
+      <h2>About This Application</h2>
+      <p>This system was developed by Sani Hashmi.</p>
+    </div>
+  </div>
+
+  <div id="privacyModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span id="closePrivacyBtn" class="close">&times;</span>
+      <h2>Privacy Policy</h2>
+      <p>Last updated: June 21, 2025</p>
+      <p>We at Noor Distributor Collection are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our application.</p>
+      <ul>
+        <li><strong>Information We Collect:</strong> We collect data you provide, such as invoice bill numbers, customer names, and transaction details, to facilitate billing operations.</li>
+        <li><strong>Use of Information:</strong> The data is used solely for managing goods invoices and generating reports. We do not share your data with third parties except as required by law.</li>
+        <li><strong>Data Storage:</strong> Your data is stored locally on your device using browser local storage and is not transmitted to any server.</li>
+        <li><strong>Your Rights:</strong> You can clear all data using the "Clear All" function, and you can manage memory settings as instructed by the application.</li>
+        <li><strong>Contact Us:</strong> For any privacy concerns, contact us at Whatsapp 03117323373.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div id="termsModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span id="closeTermsBtn" class="close">&times;</span>
+      <h2>Terms & Conditions</h2>
+      <p>Last updated: June 21, 2025</p>
+      <p>By using the Noor Distributor Collection application, you agree to the following terms:</p>
+      <ul>
+        <li><strong>Usage:</strong> This application is intended for managing goods invoices for Noor Distributor JHANG. Unauthorized use or distribution is prohibited.</li>
+        <li><strong>Liability:</strong> We are not liable for any loss of data or misuse due to user error. Ensure regular backups are maintained.</li>
+        <li><strong>Modifications:</strong> We reserve the right to update these terms. Continued use after updates constitutes acceptance.</li>
+        <li><strong>Governing Law:</strong> These terms are governed by the laws of Pakistan.</li>
+        <li><strong>Contact Us:</strong> For any questions, reach us at noordistributorjhang@gmail.com.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
