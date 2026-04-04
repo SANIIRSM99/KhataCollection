@@ -824,7 +824,7 @@ function setAll() {
     const supplyMan = supplyManInput.value;
 
     if (!summaryNumber || !bookers || !supplyMan) {
-      alert('Please fill in Summary Number, Bookers, and Supply Man.');
+      alert('Please fill in Khata No, Customer Name, and Recover Man.');
       return;
     }
 
