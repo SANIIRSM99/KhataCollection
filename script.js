@@ -692,7 +692,7 @@ function updateTransactionTable(searchTerm = '') {
     // 🔥 DISPLAY
     for (const customerName in groupedByCustomer) {
       const customerHeader = document.createElement('h3');
-      customerHeader.textContent = `PRODUCTS: ${customerName}`;
+      customerHeader.textContent = `Item Name: ${customerName}`;
       tbody.appendChild(customerHeader);
 
       for (const billNo in groupedByCustomer[customerName]) {
@@ -715,7 +715,7 @@ function updateTransactionTable(searchTerm = '') {
               <th>Tr Amount</th>
               <th>Pending Amount</th>
               <th>Date</th>
-            </tr>
+            <th>Action</th>
           </thead>
           <tbody></tbody>
         `;
@@ -728,14 +728,20 @@ function updateTransactionTable(searchTerm = '') {
 
           const row = document.createElement('tr');
           row.innerHTML = `
-            <td>${transaction.transactionId}</td>
-            <td>${transaction.billNo}</td>
-            <td>${transaction.customerName}</td>
-            <td>${transaction.summaryNumber}</td>
-            <td>${transaction.amount.toFixed(2)}</td>
-            <td>${transactionPending.toFixed(2)}</td>
-            <td>${transaction.date}</td>
-          `;
+  <td>${transaction.transactionId}</td>
+  <td>${transaction.billNo}</td>
+  <td>${transaction.customerName}</td>
+  <td>${transaction.summaryNumber}</td>
+  <td>${transaction.amount.toFixed(2)}</td>
+  <td>${transactionPending.toFixed(2)}</td>
+  <td>${transaction.date}</td>
+  <td>
+    <button onclick="deleteTransaction('${transaction.transactionId}')"
+      style="background:red;color:white;border:none;padding:5px 10px;cursor:pointer;">
+      Delete
+    </button>
+  </td>
+`;
           tableBody.appendChild(row);
           transactionCount++;
         });
@@ -1583,4 +1589,26 @@ function showSuggestions() {
   });
 
   box.style.display = 'block';
+}
+function deleteTransaction(transactionId) {
+  try {
+    const confirmDelete = confirm('Are you sure you want to delete this transaction?');
+
+    if (!confirmDelete) return;
+
+    // 🔥 remove from array
+    transactions = transactions.filter(txn => txn.transactionId !== transactionId);
+
+    // 🔥 update localStorage
+    localStorage.setItem('transactions', JSON.stringify(transactions));
+
+    // 🔥 refresh table
+    updateTransactionTable();
+
+    console.log('Deleted:', transactionId);
+
+  } catch (e) {
+    console.error('Delete error:', e);
+    alert('Error deleting transaction: ' + e.message);
+  }
 }
