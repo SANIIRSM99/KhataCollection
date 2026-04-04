@@ -630,7 +630,7 @@ function updateDoneTable() {
   }
 }
 
-function updateTransactionTable() {
+function updateTransactionTable(searchTerm = '') {
   try {
     const tbody = document.getElementById('transactionBody');
     if (!tbody) {
@@ -638,21 +638,48 @@ function updateTransactionTable() {
       alert('Transaction table body not found');
       return;
     }
+
     tbody.innerHTML = '';
     let transactionCount = 0;
     let grandPendingTotal = 0;
 
-    // Calculate grand total using only invoices and history (exclude done, as they have pendingAmount = 0)
     const allInvoices = [...invoices, ...history];
+
+    // 🔥 STEP 1: FILTER LOGIC (ID + NAME)
+    let filteredTransactions = transactions;
+
+    if (searchTerm) {
+      searchTerm = searchTerm.toLowerCase();
+
+      filteredTransactions = transactions.filter(txn =>
+        txn.transactionId.toLowerCase().includes(searchTerm) ||
+        txn.customerName.toLowerCase().includes(searchTerm)
+      );
+    }
+
+    // 🔥 STEP 2: MATCHED CUSTOMERS NIKALO
+    const matchedCustomers = new Set(
+      filteredTransactions.map(txn => txn.customerName)
+    );
+
+    // 🔥 STEP 3: AGAR SEARCH HAI → POORI CUSTOMER HISTORY SHOW
+    if (searchTerm) {
+      filteredTransactions = transactions.filter(txn =>
+        matchedCustomers.has(txn.customerName)
+      );
+    }
+
+    // Grand total calculation
     allInvoices.forEach(invoice => {
       invoice.pendingAmount = parseFloat(invoice.amount) - (invoice.receivedAmount || 0);
       grandPendingTotal += invoice.pendingAmount || 0;
     });
 
-    transactions.sort((a, b) => new Date(a.date) - new Date(b.date));
+    filteredTransactions.sort((a, b) => new Date(a.date) - new Date(b.date));
 
     const groupedByCustomer = {};
-    transactions.forEach(transaction => {
+
+    filteredTransactions.forEach(transaction => {
       if (!groupedByCustomer[transaction.customerName]) {
         groupedByCustomer[transaction.customerName] = {};
       }
@@ -662,35 +689,37 @@ function updateTransactionTable() {
       groupedByCustomer[transaction.customerName][transaction.billNo].push(transaction);
     });
 
+    // 🔥 DISPLAY
     for (const customerName in groupedByCustomer) {
       const customerHeader = document.createElement('h3');
-      customerHeader.textContent = `Customer: ${customerName}`;
+      customerHeader.textContent = `PRODUCTS: ${customerName}`;
       tbody.appendChild(customerHeader);
 
       for (const billNo in groupedByCustomer[customerName]) {
         const invoice = allInvoices.find(inv => inv.billNo === billNo && inv.customerName === customerName);
+
         let runningBalance = invoice ? parseFloat(invoice.amount) : 0;
         let totalReceived = invoice ? (invoice.receivedAmount || 0) : 0;
         let pendingAmount = invoice ? (parseFloat(invoice.amount) - totalReceived) : 0;
 
         const table = document.createElement('table');
         table.className = 'table';
-        table.id = `transactionTable_${customerName}_${billNo}`;
-        const tableHeader = `
+
+        table.innerHTML = `
           <thead>
             <tr>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Transaction ID</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Invoice Number</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Customer Name</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Summary Number</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Tr Amount</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Pending Amount</th>
-              <th style="padding: 8px; min-width: 80px; max-width: 100px;">Date</th>
+              <th>Transaction ID</th>
+              <th>Invoice Number</th>
+              <th>Customer Name</th>
+              <th>Summary Number</th>
+              <th>Tr Amount</th>
+              <th>Pending Amount</th>
+              <th>Date</th>
             </tr>
           </thead>
           <tbody></tbody>
         `;
-        table.innerHTML = tableHeader;
+
         const tableBody = table.querySelector('tbody');
 
         groupedByCustomer[customerName][billNo].forEach(transaction => {
@@ -724,13 +753,12 @@ function updateTransactionTable() {
 
         const exportButton = document.createElement('button');
         exportButton.textContent = `Export Invoice ${billNo} to PDF`;
-        exportButton.style.margin = '10px 0';
         exportButton.onclick = () => exportCustomerInvoiceToPdf(customerName, billNo);
         tbody.appendChild(exportButton);
       }
     }
 
-    // Add grand total row for all pending amounts
+    // Grand Total
     const grandTotalRow = document.createElement('tr');
     grandTotalRow.className = 'total-row';
     grandTotalRow.style.fontWeight = 'bold';
@@ -744,10 +772,8 @@ function updateTransactionTable() {
     const transactionCountSpan = document.getElementById('transactionCount');
     if (transactionCountSpan) {
       transactionCountSpan.textContent = transactionCount;
-    } else {
-      console.warn('transactionCount element not found');
     }
-    console.log(`updateTransactionTable: transactionCount=${transactionCount}, grandPendingTotal=${grandPendingTotal.toFixed(2)}`);
+
   } catch (e) {
     console.error('Error in updateTransactionTable:', e);
     alert('Error updating transaction table: ' + e.message);
@@ -1493,3 +1519,68 @@ document.addEventListener('DOMContentLoaded', () => {
     alert('Error initializing application: ' + e.message);
   }
 });
+
+function searchTransaction() {
+  const searchId = document.getElementById('searchTransactionId').value;
+  updateTransactionTable(searchId);
+}
+function showSuggestions() {
+  const input = document.getElementById('searchTransactionId').value.toLowerCase();
+  const box = document.getElementById('suggestionBox');
+
+  box.innerHTML = '';
+
+  if (!input) {
+    box.style.display = 'none';
+    updateTransactionTable(); // show all
+    return;
+  }
+
+  let results = [];
+
+  transactions.forEach(txn => {
+    if (
+      txn.transactionId.toLowerCase().includes(input) ||
+      txn.customerName.toLowerCase().includes(input)
+    ) {
+      results.push({
+        id: txn.transactionId,
+        name: txn.customerName
+      });
+    }
+  });
+
+  // ❌ duplicate remove
+  const unique = [];
+  const seen = new Set();
+
+  results.forEach(r => {
+    const key = r.id + r.name;
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(r);
+    }
+  });
+
+  // 🔥 suggestions show
+  unique.slice(0, 10).forEach(item => {
+    const div = document.createElement('div');
+    div.style.padding = '8px';
+    div.style.cursor = 'pointer';
+    div.style.borderBottom = '1px solid #eee';
+
+    div.innerHTML = `
+      <strong>${item.id}</strong> - ${item.name}
+    `;
+
+    div.onclick = () => {
+      document.getElementById('searchTransactionId').value = item.id;
+      box.style.display = 'none';
+      updateTransactionTable(item.id);
+    };
+
+    box.appendChild(div);
+  });
+
+  box.style.display = 'block';
+}
