@@ -942,7 +942,7 @@ function printContent() {
           </style>
         </head>
         <body>
-          <h1>Noor Distributor JHANG</h1>
+          <h1>AMC JHANG</h1>
           <h2>GOODS INVOICE</h2>
           <p class="developer-credit">Developed by SANI HASHMI</p>
           ${printArea.innerHTML}
